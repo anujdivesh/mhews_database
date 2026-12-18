@@ -49,7 +49,7 @@ ensure_env() {
     rm -f "$ENV_FILE.bak"
     chmod 600 "$ENV_FILE"
     info "Created deploy/.env with a new SECRET_KEY and database password."
-    echo "    Edit ALLOWED_HOSTS and CSRF_TRUSTED_ORIGINS for this server's name or IP, then run again:"
+    echo "    Check it (host name, URL_PREFIX, HTTP_PORT), then run again:"
     echo "      nano $ENV_FILE"
     echo "      $0"
     exit 0
@@ -104,7 +104,8 @@ start_app() {
   info "Building and starting Django and nginx ..."
   dc up -d --build web nginx
   local port host code=""
-  port="$(env_get HTTP_PORT)"; port="${port:-80}"
+  port="$(env_get HTTP_PORT)"; port="${port:-8087}"
+  local prefix; prefix="$(env_get URL_PREFIX)"
   host="$(env_get ALLOWED_HOSTS | cut -d, -f1 | tr -d ' ')"
   info "Waiting for the site to answer on port $port ..."
   for _ in $(seq 1 60); do
@@ -113,7 +114,7 @@ start_app() {
     sleep 2
   done
   if [ "$code" = "200" ]; then
-    info "Running. Admin: http://$host$( [ "$port" = 80 ] || echo ":$port" )/admin/   API: /api/"
+    info "Running on 127.0.0.1:$port. Public address (through the server's nginx): https://$host$prefix/admin/  and  $prefix/api/"
   else
     warn "The site did not answer with 200 (last: ${code:-none}). See: $0 logs web"
   fi

@@ -20,10 +20,10 @@ This creates a folder like `deploy/backups/2026-12-18_022321/`.
 
 ```bash
 # on the server
-git clone <your-repo-url> mhews
+git clone https://github.com/<your-account>/mhews_database.git
 
 # on your computer (use the folder name from step 1)
-scp -r deploy/backups/2026-12-18_022321 user@server:~/mhews/deploy/backups/
+scp -r deploy/backups/2026-12-18_022321 user@server:~/mhews_database/deploy/backups/
 ```
 
 ## 3. Start it on the server
@@ -31,33 +31,39 @@ scp -r deploy/backups/2026-12-18_022321 user@server:~/mhews/deploy/backups/
 The server needs Docker (with Compose).
 
 ```bash
-cd ~/mhews
+cd ~/mhews_database
 ./deploy/deploy.sh          # first time: creates deploy/.env, then stops
-nano deploy/.env            # change the two lines below, save
 ./deploy/deploy.sh          # starts the database, loads the backup, starts the website
 ```
 
-The two lines to change in `deploy/.env` (use your server's name or IP address):
+`deploy/.env` is already set up for `opmthredds.gem.spc.int`, the path `/mhews` and port
+`8087`. Only edit it if one of those is different. Check the port is free first:
+`ss -ltn | grep 8087` should print nothing.
 
+## 4. Add it to the server's nginx
+
+Paste the contents of `deploy/nginx/server-snippet.conf` inside the `server { ... }` block of
+`/etc/nginx/conf.d/apache.conf` (before the final `}`), then:
+
+```bash
+sudo nginx -t && sudo systemctl reload nginx
 ```
-ALLOWED_HOSTS=203.0.113.10
-CSRF_TRUSTED_ORIGINS=http://203.0.113.10
-```
 
-Open `http://<server>/admin/` and log in with the same admin account as on your computer.
+Open https://opmthredds.gem.spc.int/mhews/admin/ and log in with the same admin account as
+on your computer. The API is at https://opmthredds.gem.spc.int/mhews/api/
 
-## 4. Create an API token for the harvester
+## 5. Create an API token for the harvester
 
 ```bash
 ./deploy/deploy.sh manage drf_create_token api
 ```
 
-Use this token in `sprout_to_mhews.py` with `-u http://<server>`.
+Use this token in `sprout_to_mhews.py` with `-u https://opmthredds.gem.spc.int/mhews`.
 
 ## Updating after code changes
 
 ```bash
-cd ~/mhews
+cd ~/mhews_database
 git pull
 ./deploy/deploy.sh
 ```

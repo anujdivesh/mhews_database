@@ -36,6 +36,17 @@ ALLOWED_HOSTS = [h.strip() for h in os.getenv("ALLOWED_HOSTS", "").split(",") if
 # Full origins (scheme + host[:port]) allowed to submit forms, e.g. https://mhews.example.org
 CSRF_TRUSTED_ORIGINS = [o.strip() for o in os.getenv("CSRF_TRUSTED_ORIGINS", "").split(",") if o.strip()]
 
+# When the site is served under a path on a shared domain (e.g. https://host/mhews/), set
+# URL_PREFIX=/mhews. The proxy strips the prefix; Django adds it to every link it generates
+# (including static/ and media/ URLs).
+URL_PREFIX = os.getenv("URL_PREFIX", "").strip().rstrip("/")
+if URL_PREFIX:
+    FORCE_SCRIPT_NAME = URL_PREFIX
+    SESSION_COOKIE_PATH = CSRF_COOKIE_PATH = URL_PREFIX + "/"
+# Own cookie names, so logins do not clash with other Django apps on the same domain.
+SESSION_COOKIE_NAME = "mhews_sessionid"
+CSRF_COOKIE_NAME = "mhews_csrftoken"
+
 # Behind nginx: trust its X-Forwarded-Proto header so Django knows when the request was HTTPS.
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = os.getenv("SECURE_COOKIES", "False").lower() in ("1", "true", "yes")
