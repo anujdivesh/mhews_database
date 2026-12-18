@@ -1,0 +1,12 @@
+{% extends "admin/change_form.html" %}
+{% block submit_buttons_bottom %}
+  {% if original %}
+    <div class="submit-row" style="margin-bottom:0">
+      <input type="submit" value="Save and send back to pending review" name="_unapprove"
+             onclick="return confirm('Send this post back to pending review? It will be removed from Posts and its current content and tags kept in the review queue.');">
+      <input type="submit" value="Delete (move to Deleted)" name="_soft_delete" style="background:var(--delete-button-bg,#ba2121)"
+             onclick="return confirm('Move this post to Deleted? It will be removed from Posts. You can restore it from Deleted posts.');">
+    </div>
+  {% endif %}
+  {{ block.super }}
+{% endblock %}

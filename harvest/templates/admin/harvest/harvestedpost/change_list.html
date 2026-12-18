@@ -1,0 +1,136 @@
+{% extends "admin/change_list.html" %}
+{% load admin_urls %}
+
+{% block extrastyle %}
+  {{ block.super }}
+  <style>
+    .button.delete-btn { background: var(--delete-button-bg); color: #fff; }
+    .button.delete-btn:hover, .button.delete-btn:focus { background: var(--delete-button-hover-bg); }
+  </style>
+{% endblock %}
+
+{% block object-tools-items %}
+  <li><a href="{% url 'admin:harvest_deletedpost_changelist' %}">Deleted posts ({{ deleted_count }})</a></li>
+  {{ block.super }}
+{% endblock %}
+
+{% block result_list %}
+  <h2>Pending review ({{ cl.result_count }})</h2>
+  {{ block.super }}
+{% endblock %}
+
+{% block pagination %}
+  {{ block.super }}
+  {% if cl.result_count %}
+    {# Runs the "Delete selected" admin action on the ticked pending rows. Moved next to Save below. #}
+    <button type="submit" name="index" value="0" id="pending-delete-selected" class="button delete-btn" onclick="return pendingDeleteSelected(this);">Delete selected</button>
+    <script>
+      function pendingDeleteSelected(btn) {
+        var form = btn.form;
+        var n = form.querySelectorAll('input[name="_selected_action"]:checked').length;
+        if (!n) { alert("Tick the posts to delete first."); return false; }
+        if (!confirm("Move " + n + " post(s) to Deleted? You can restore them from Deleted posts.")) return false;
+        form.querySelector('select[name="action"]').value = "action_soft_delete";
+        return true;
+      }
+      // Say what Save does: it approves the posts whose Classification was picked.
+      var saveBtn = document.querySelector('#changelist-form input[name="_save"]');
+      if (saveBtn) { saveBtn.value = "Save and approve picked"; saveBtn.title = "Approves the posts where you picked Hazard or Impact"; }
+      // Put "Delete selected" right after Save, at the same size.
+      var delBtn = document.getElementById("pending-delete-selected");
+      if (saveBtn && delBtn) {
+        var group = document.createElement("span");
+        group.style.display = "inline-flex";
+        group.style.alignItems = "center";
+        saveBtn.insertAdjacentElement("beforebegin", group);
+        group.appendChild(saveBtn);
+        group.appendChild(delBtn);
+        var cs = getComputedStyle(saveBtn);
+        ["padding", "fontSize", "fontWeight", "lineHeight", "height", "borderRadius", "verticalAlign"].forEach(function (p) { delBtn.style[p] = cs[p]; });
+        delBtn.style.marginLeft = "8px";
+      }
+    </script>
+  {% endif %}
+{% endblock %}
+
+{% block content %}
+  {{ block.super }}
+
+  {% for section in done_sections %}
+    <div class="module" style="clear: both; margin-top: 30px;">
+      <h2>{{ section.title }} ({{ section.total }})</h2>
+      {% if section.items %}
+        <form method="post" action="{% url 'admin:harvest_harvestedpost_bulk_done' %}" class="done-form">{% csrf_token %}
+          <p>
+            <button type="submit" name="op" value="unapprove" class="button" data-verb="{% if section.status == 'approved' %}Unapprove{% else %}Send back to pending{% endif %}">{% if section.status == "approved" %}Unapprove selected{% else %}Back to pending selected{% endif %}</button>
+            <button type="submit" name="op" value="delete" class="button delete-btn" data-verb="Move to Deleted">Delete selected</button>
+          </p>
+          <table style="width: 100%;">
+            <thead>
+              <tr>
+                <th scope="col"><input type="checkbox" class="select-all" title="Select all"></th>
+                <th scope="col">Published (UTC)</th>
+                <th scope="col">Author</th>
+                <th scope="col">Classification</th>
+                <th scope="col">Text</th>
+                <th scope="col">Hazard / impact</th>
+                <th scope="col">{{ section.title }} by</th>
+                <th scope="col">{{ section.title }} (UTC)</th>
+                <th scope="col">Link</th>
+                <th scope="col"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in section.items %}
+                <tr>
+                  <td><input type="checkbox" name="ids" value="{{ item.pk }}" class="row-check"></td>
+                  <td><a href="{% url opts|admin_urlname:'change' item.pk %}">{{ item.published_at|date:"Y-m-d H:i" }}</a></td>
+                  <td>{{ item.author }}</td>
+                  <td>{{ item.get_classification_display|default:"—" }}</td>
+                  <td>{{ item.text|truncatechars:90 }}</td>
+                  <td>
+                    {% for c in item.hazard_categories.all %}{{ c.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if item.hazard_categories.all and item.impact_categories.all %}, {% endif %}{% for c in item.impact_categories.all %}{{ c.name }}{% if not forloop.last %}, {% endif %}{% endfor %}
+                    {% if not item.hazard_categories.all and not item.impact_categories.all %}—{% endif %}
+                  </td>
+                  <td>{% if item.auto_approved %}auto ({{ item.reviewed_by|default:"system" }}){% else %}{{ item.reviewed_by|default:"—" }}{% endif %}</td>
+                  <td>{{ item.reviewed_at|date:"Y-m-d H:i"|default:"—" }}</td>
+                  <td>
+                    {% if item.post_id %}<a href="{% url 'admin:post_post_change' item.post_id %}">post</a>{% endif %}
+                    {% if item.url %}{% if item.post_id %} · {% endif %}<a href="{{ item.url }}" target="_blank" rel="noopener">open</a>{% endif %}
+                  </td>
+                  <td style="white-space: nowrap;">
+                    <button type="submit" class="button" formaction="{% url 'admin:harvest_harvestedpost_back_to_pending' item.pk %}"
+                            onclick="return confirm('Send this post back to pending review?{% if item.post_id %} Its approved post will be removed from Posts.{% endif %}');">{% if section.status == "approved" %}Unapprove{% else %}Back to pending{% endif %}</button>
+                    <button type="submit" class="button delete-btn" formaction="{% url 'admin:harvest_harvestedpost_move_to_deleted' item.pk %}"
+                            onclick="return confirm('Move this post to Deleted?{% if item.post_id %} Its approved post will be removed from Posts.{% endif %} You can restore it from Deleted posts.');">Delete</button>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </form>
+        {% if section.total > section.limit %}
+          <p>Showing the latest {{ section.limit }} of {{ section.total }}.{% if section.status == "approved" %} See them all under <a href="{% url 'admin:post_post_changelist' %}">Posts</a>.{% endif %}</p>
+        {% endif %}
+      {% else %}
+        <p>None{% if request.GET.q %} matching “{{ request.GET.q }}”{% endif %}.</p>
+      {% endif %}
+    </div>
+  {% endfor %}
+
+  <script>
+    document.querySelectorAll(".done-form").forEach(function (form) {
+      var all = form.querySelector(".select-all");
+      var rows = form.querySelectorAll(".row-check");
+      all.addEventListener("change", function () { rows.forEach(function (r) { r.checked = all.checked; }); });
+      form.querySelectorAll('button[name="op"]').forEach(function (btn) {
+        btn.addEventListener("click", function (e) {
+          var n = form.querySelectorAll(".row-check:checked").length;
+          if (!n) { alert("Tick the posts first."); e.preventDefault(); return; }
+          var extra = btn.value === "delete" ? " You can restore them from Deleted posts." : "";
+          if (!confirm(btn.dataset.verb + " " + n + " post(s)?" + extra)) e.preventDefault();
+        });
+      });
+    });
+  </script>
+{% endblock %}

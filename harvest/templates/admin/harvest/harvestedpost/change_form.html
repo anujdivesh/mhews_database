@@ -1,0 +1,20 @@
+{% extends "admin/change_form.html" %}
+{% block submit_buttons_bottom %}
+  {% if original %}
+    <div class="submit-row" style="margin-bottom:0">
+      {% if original.status == "pending" %}
+        <input type="submit" value="Save and approve (move to posts)" name="_approve" class="default">
+        <input type="submit" value="Save and reject" name="_reject">
+      {% else %}
+        <input type="submit" value="Save and send back to pending review" name="_unapprove"
+               onclick="return confirm('Send this post back to pending review?{% if original.post_id %} Its approved post will be removed from Posts.{% endif %}');">
+        {% if original.status == "approved" %}<input type="submit" value="Save and reject" name="_reject">{% endif %}
+      {% endif %}
+      {% if original.status != "deleted" %}
+        <input type="submit" value="Delete (move to Deleted)" name="_soft_delete" style="background:var(--delete-button-bg,#ba2121)"
+               onclick="return confirm('Move this post to Deleted?{% if original.post_id %} Its approved post will be removed from Posts.{% endif %} You can restore it from Deleted posts.');">
+      {% endif %}
+    </div>
+  {% endif %}
+  {{ block.super }}
+{% endblock %}

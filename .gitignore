@@ -1,0 +1,10 @@
+.env
+vimpact/
+__pycache__/
+*.pyc
+db.sqlite3
+media/
+staticfiles/
+# Backups hold the database and media: copy them to the server by hand, never commit them
+deploy/backups/*
+!deploy/backups/.gitkeep

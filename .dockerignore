@@ -1,0 +1,16 @@
+# Keep secrets, local environments, data and backups out of the Docker image
+.env
+deploy/.env
+vimpact/
+.venv/
+venv/
+__pycache__/
+*.pyc
+db.sqlite3
+media/
+staticfiles/
+deploy/backups/
+.git/
+.vscode/
+.idea/
+.DS_Store

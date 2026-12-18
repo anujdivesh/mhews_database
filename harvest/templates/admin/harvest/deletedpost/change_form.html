@@ -1,0 +1,9 @@
+{% extends "admin/change_form.html" %}
+{% block submit_buttons_bottom %}
+  {% if original %}
+    <div class="submit-row" style="margin-bottom:0">
+      <button type="submit" class="button default" formaction="{% url 'admin:harvest_deletedpost_restore' original.pk %}">Restore to pending review</button>
+    </div>
+  {% endif %}
+  {{ block.super }}
+{% endblock %}

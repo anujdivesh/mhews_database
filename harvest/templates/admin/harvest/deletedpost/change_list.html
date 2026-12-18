@@ -1,0 +1,7 @@
+{% extends "admin/change_list.html" %}
+{% block result_list %}
+  <p style="margin:8px 0 12px">Deleted posts are kept here so a later harvest does not bring them back.
+    <strong>Restore</strong> sends a post back to <a href="{% url 'admin:harvest_harvestedpost_changelist' %}">pending review</a>;
+    <strong>Delete selected permanently</strong> erases it and its files.</p>
+  {{ block.super }}
+{% endblock %}
